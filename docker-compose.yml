@@ -1,0 +1,64 @@
+name: pipeline-runner
+
+x-backend: &backend
+  build: ./backend
+  init: true
+  environment:
+    # Local only: the database is not reachable from outside this network.
+    DATABASE_URL: postgresql://postgres:postgres@db:5432/pipeline_runner
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pipeline_runner
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the first start runs a temporary socket-only server.
+      test: pg_isready -h 127.0.0.1 -U postgres -d pipeline_runner
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  # Runs once: creates the tables and the example pipelines, then exits.
+  setup:
+    <<: *backend
+    command: sh -c "npx prisma migrate deploy && node dist/seed"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:3000/api/v1/health
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: node dist/worker
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-8080}:80'
+    restart: unless-stopped
+
+volumes:
+  db-data:
