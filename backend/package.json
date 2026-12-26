@@ -8,11 +8,11 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
-    "build": "prisma generate && nest build",
+    "build": "prisma generate && node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write \"{src,test,scripts}/**/*.ts\"",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
     "test:unit": "npm test -- --testPathPatterns src",
     "db:setup": "prisma migrate deploy && node dist/seed",
     "start:api": "node dist/main",
@@ -38,7 +38,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@nestjs/cli": "^11.0.24",
     "@nestjs/testing": "^11.2.15",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.20.8",
@@ -52,5 +51,33 @@
     "tsx": "^4.23.16",
     "typescript": "5.9",
     "typescript-eslint": "^8.77.0"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "test-exclude": {
+      "minimatch": "^11.0.27"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "prisma": {
+      "mysql2": "^3.27.0"
+    }
+  },
+  "allowScripts": {
+    "@embedded-postgres/darwin-arm64": true,
+    "@embedded-postgres/darwin-x64": true,
+    "@embedded-postgres/linux-arm": true,
+    "@embedded-postgres/linux-arm64": true,
+    "@embedded-postgres/linux-ia32": true,
+    "@embedded-postgres/linux-ppc64": true,
+    "@embedded-postgres/linux-x64": true,
+    "@embedded-postgres/windows-x64": true,
+    "@prisma/engines": true,
+    "@parcel/watcher": false,
+    "@scarf/scarf": false,
+    "esbuild": false,
+    "fsevents": false,
+    "prisma": false
   }
 }

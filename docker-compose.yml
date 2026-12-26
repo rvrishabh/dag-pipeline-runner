@@ -9,10 +9,12 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: pipeline_runner
+      # Ask for the password on every connection, local ones included.
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:

@@ -1,8 +1,6 @@
 import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppException } from './common/errors/app.exception';
-import { ErrorCode } from './common/errors/error-codes';
 import { AppConfigModule } from './config/config.module';
 import { ExecutionsModule } from './modules/executions/executions.module';
 import { ExecutionsService } from './modules/executions/executions.service';
@@ -62,15 +60,12 @@ async function seed() {
     abortOnError: false,
   });
   try {
-    for (const example of EXAMPLES) {
-      try {
-        const { id } = await app.get(PipelinesService, { strict: false }).create(example);
-        await app.get(ExecutionsService, { strict: false }).queue(id);
-        Logger.log(`Created "${example.name}"`, 'Seed');
-      } catch (error) {
-        const exists = error instanceof AppException && error.code === ErrorCode.PipelineNameTaken;
-        if (!exists) throw error;
-      }
+    const pipelines = app.get(PipelinesService, { strict: false });
+    const existing = new Set((await pipelines.findAll()).map(({ name }) => name));
+    for (const example of EXAMPLES.filter(({ name }) => !existing.has(name))) {
+      const { id } = await pipelines.create(example);
+      await app.get(ExecutionsService, { strict: false }).queue(id);
+      Logger.log(`Created "${example.name}"`, 'Seed');
     }
   } finally {
     await app.close();

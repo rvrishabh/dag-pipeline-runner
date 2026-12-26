@@ -12,7 +12,7 @@ ENV NODE_ENV=production
 RUN apk add --no-cache openssl
 COPY package*.json ./
 # Prisma's install step downloads the migration engine, so startup works offline.
-RUN npm ci --omit=dev --ignore-scripts && npm rebuild @prisma/engines && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm rebuild @prisma/engines && rm -rf ~/.npm
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY --from=build /app/dist ./dist
