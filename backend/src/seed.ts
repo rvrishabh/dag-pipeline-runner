@@ -35,6 +35,8 @@ const rnaSeq = (countGenes: CreateTaskDto): CreateTaskDto[] => [
   task('report', 'Report', 3, ['count-genes', 'align-stats']),
 ];
 
+const SAMPLES = [1, 2, 3, 4];
+
 const EXAMPLES: CreatePipelineDto[] = [
   {
     name: 'RNA-Seq (bad sample)',
@@ -47,6 +49,22 @@ const EXAMPLES: CreatePipelineDto[] = [
     name: 'RNA-Seq analysis',
     description: 'From raw reads to a report',
     tasks: rnaSeq(task('count-genes', 'Count genes', 6, ['align'])),
+  },
+  {
+    name: 'Variant calling (4 samples)',
+    description: 'Four samples run in parallel, then their results are merged',
+    tasks: [
+      ...SAMPLES.map((n) => task(`trim-${n}`, `Trim sample ${n}`, 2 + n)),
+      ...SAMPLES.map((n) => task(`align-${n}`, `Align sample ${n}`, 5, [`trim-${n}`])),
+      task(
+        'merge',
+        'Merge variants',
+        3,
+        SAMPLES.map((n) => `align-${n}`),
+      ),
+      task('plots', 'Draw plots', 4, ['merge']),
+      task('report', 'Write report', 3, ['merge']),
+    ],
   },
 ];
 

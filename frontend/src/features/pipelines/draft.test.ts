@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/client';
 import {
+  addBeside,
   type DraftTask,
   newTask,
   removeTask,
   runsAfter,
+  startsWith,
   toFieldErrors,
   toKeys,
   toRequest,
@@ -53,6 +55,27 @@ it('finds direct and indirect order, so the form can prevent loops', () => {
   expect(runsAfter(tasks, 'c', 'a')).toBe(true);
   expect(runsAfter(tasks, 'a', 'c')).toBe(false);
   expect(runsAfter(tasks, 'd', 'a')).toBe(false);
+});
+
+it('adds a parallel task with the same dependencies, or a next task after it', () => {
+  const tasks = [task('a'), task('b', ['a']), task('c', ['b'])];
+  const parallel = addBeside(tasks, tasks[1]!, 'parallel');
+  expect(parallel.added.dependsOn).toEqual(['a']);
+  expect(parallel.tasks.map(({ id }) => id)).toEqual(['a', 'b', parallel.added.id, 'c']);
+  expect(startsWith(parallel.tasks, tasks[1]!)).toEqual([parallel.added]);
+  expect(addBeside(tasks, tasks[1]!, 'after').added.dependsOn).toEqual(['b']);
+});
+
+it('finds the tasks that start at the same moment', () => {
+  const tasks = [
+    task('a'),
+    task('b'),
+    task('c', ['a', 'b']),
+    task('d', ['b', 'a']),
+    task('e', ['a']),
+  ];
+  const together = tasks.map((one) => startsWith(tasks, one).map(({ id }) => id));
+  expect(together).toEqual([['b'], ['a'], ['d'], ['c'], []]);
 });
 
 it('removes a task from the tasks that waited for it', () => {

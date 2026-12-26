@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
-import { type DraftTask, type FieldErrors, runsAfter } from './draft';
+import { Button } from '../../components/ui';
+import { type DraftTask, type FieldErrors, MAX_TASKS, runsAfter, startsWith } from './draft';
 import { Field } from './field';
 
 interface Props {
@@ -7,15 +8,33 @@ interface Props {
   index: number;
   errors: FieldErrors;
   onChange: (changes: Partial<DraftTask>) => void;
+  onAdd: (place: 'parallel' | 'after') => void;
   onRemove: () => void;
 }
 
-export function TaskEditor({ tasks, index, errors, onChange, onRemove }: Props) {
+function listNames(tasks: DraftTask[], chosen: DraftTask[]) {
+  const names = chosen.map((task) => task.name.trim() || `Task ${tasks.indexOf(task) + 1}`);
+  const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  return new Intl.ListFormat('en').format(shown);
+}
+
+function describeStart(tasks: DraftTask[], task: DraftTask) {
+  const parents = tasks.filter(({ id }) => task.dependsOn.includes(id));
+  const together = startsWith(tasks, task);
+  const start = parents.length
+    ? `Starts when ${listNames(tasks, parents)} ${parents.length > 1 ? 'have' : 'has'} finished`
+    : 'Starts right away';
+  return together.length
+    ? `${start}, at the same time as ${listNames(tasks, together)}.`
+    : `${start}.`;
+}
+
+export function TaskEditor({ tasks, index, errors, onChange, onAdd, onRemove }: Props) {
   const task = tasks[index]!;
   const path = `tasks.${index}`;
   const label = task.name.trim() || `Task ${index + 1}`;
   return (
-    <fieldset className="border-t border-line py-6">
+    <fieldset id={`task-${task.id}`} className="border-t border-line py-6">
       <legend className="sr-only">{label}</legend>
       <div className="grid items-start gap-4 sm:grid-cols-[1fr_7rem_9rem_auto]">
         <Field label="Task name" error={errors[`${path}.name`]}>
@@ -87,6 +106,26 @@ export function TaskEditor({ tasks, index, errors, onChange, onRemove }: Props) 
           onChange={onChange}
         />
       )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button
+          variant="secondary"
+          disabled={tasks.length >= MAX_TASKS}
+          aria-label={`Add parallel task beside ${label}`}
+          onClick={() => onAdd('parallel')}
+        >
+          Add parallel task
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={tasks.length >= MAX_TASKS}
+          aria-label={`Add next task after ${label}`}
+          onClick={() => onAdd('after')}
+        >
+          Add next task
+        </Button>
+        <p className="text-muted wrap-anywhere">{describeStart(tasks, task)}</p>
+      </div>
     </fieldset>
   );
 }

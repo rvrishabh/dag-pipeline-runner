@@ -6,6 +6,7 @@ import { PipelineGraph } from '../../components/pipeline-graph';
 import { Button, ButtonLink, ErrorMessage, PageHeader } from '../../components/ui';
 import {
   type Draft,
+  addBeside,
   type DraftTask,
   type FieldErrors,
   MAX_TASKS,
@@ -37,6 +38,13 @@ export function NewPipelinePage() {
     update({
       tasks: draft.tasks.map((task) => (task.id === id ? { ...task, ...changes } : task)),
     });
+
+  /** Shows a new task in the list and moves there, ready to type its name. */
+  const add = (tasks: DraftTask[], added: DraftTask) => {
+    update({ tasks });
+    // Wait for React to draw the task.
+    setTimeout(() => document.getElementById(`task-${added.id}`)?.querySelector('input')?.focus());
+  };
 
   const showErrors = (found: FieldErrors) => {
     setErrors(found);
@@ -91,13 +99,15 @@ export function NewPipelinePage() {
         </Field>
       </div>
 
-      <h2 className="mt-10 mb-3 text-xl font-bold">Order of tasks</h2>
+      <h2 className="mt-10 text-xl font-bold">Order of tasks</h2>
+      <p className="mt-1 mb-3 max-w-prose text-muted">
+        Time runs from left to right. Tasks in the same column can run at the same time.
+      </p>
       <PipelineGraph tasks={preview} />
 
       <h2 className="mt-10 text-xl font-bold">Tasks</h2>
       <p className="mt-1 mb-4 max-w-prose text-muted">
-        Tasks are simulated: each one waits for the time you set, then succeeds or fails. Tasks that
-        don’t wait for each other run at the same time.
+        Tasks are simulated: each one waits for the time you set, then succeeds or fails.
       </p>
       {draft.tasks.map((task, index) => (
         <TaskEditor
@@ -106,13 +116,20 @@ export function NewPipelinePage() {
           index={index}
           errors={errors}
           onChange={(changes) => updateTask(task.id, changes)}
+          onAdd={(place) => {
+            const { tasks, added } = addBeside(draft.tasks, task, place);
+            add(tasks, added);
+          }}
           onRemove={() => update({ tasks: removeTask(draft.tasks, task.id) })}
         />
       ))}
       <Button
         variant="secondary"
         disabled={draft.tasks.length >= MAX_TASKS}
-        onClick={() => update({ tasks: [...draft.tasks, newTask()] })}
+        onClick={() => {
+          const added = newTask();
+          add([...draft.tasks, added], added);
+        }}
       >
         <Plus size={16} aria-hidden />
         Add task

@@ -60,6 +60,40 @@ it('creates a pipeline, and does not offer dependencies that would loop', async 
   ]);
 });
 
+it('builds parallel tasks that split and join again', async () => {
+  respond.mockResolvedValue(Response.json({ id: '1' }, { status: 201 }));
+  await userEvent.type(screen.getByLabelText('Pipeline name'), 'Parallel');
+  await userEvent.type(screen.getByLabelText('Task name'), 'Start');
+
+  // Each new task gets the focus, so its name can be typed at once.
+  const add = async (button: string, name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(document.activeElement).toHaveValue(''));
+    await userEvent.keyboard(name);
+  };
+  await add('Add next task after Start', 'Left');
+  await add('Add parallel task beside Left', 'Right');
+  expect(
+    screen.getByText('Starts when Start has finished, at the same time as Right.'),
+  ).toBeVisible();
+  await add('Add next task after Right', 'End');
+  const end = screen.getByRole('group', { name: 'End' });
+  await userEvent.click(within(end).getByRole('checkbox', { name: 'Left' }));
+  expect(within(end).getByText('Starts when Left and Right have finished.')).toBeVisible();
+
+  await submit();
+  expect(await screen.findByText('Saved')).toBeVisible();
+  const body = JSON.parse(respond.mock.calls[0]![1].body as string) as {
+    tasks: { key: string; dependsOn: string[] }[];
+  };
+  expect(body.tasks.map(({ key, dependsOn }) => [key, [...dependsOn].sort()])).toEqual([
+    ['start', []],
+    ['left', ['start']],
+    ['right', ['start']],
+    ['end', ['left', 'right']],
+  ]);
+});
+
 it('shows a server error next to its field and keeps the input', async () => {
   const error = { code: 'PIPELINE_NAME_TAKEN', message: 'A pipeline named "Demo" already exists' };
   respond.mockResolvedValue(Response.json({ error }, { status: 409 }));

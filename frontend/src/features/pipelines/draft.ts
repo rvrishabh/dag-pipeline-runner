@@ -22,9 +22,26 @@ export type FieldErrors = Record<string, string>;
 
 export const MAX_TASKS = 50;
 
-export function newTask(): DraftTask {
+export function newTask(dependsOn: string[] = []): DraftTask {
   const id = Math.random().toString(36).slice(2);
-  return { id, name: '', seconds: '3', outcome: 'succeed', errorMessage: '', dependsOn: [] };
+  return { id, name: '', seconds: '3', outcome: 'succeed', errorMessage: '', dependsOn };
+}
+
+/** Adds a task that starts together with this one, or right after it. */
+export function addBeside(tasks: DraftTask[], task: DraftTask, place: 'parallel' | 'after') {
+  const added = newTask(place === 'parallel' ? [...task.dependsOn] : [task.id]);
+  return { added, tasks: tasks.flatMap((other) => (other === task ? [other, added] : [other])) };
+}
+
+/** The other tasks that wait for exactly the same tasks, so they start at the same moment. */
+export function startsWith(tasks: DraftTask[], task: DraftTask): DraftTask[] {
+  const waitsFor = new Set(task.dependsOn);
+  return tasks.filter(
+    ({ id, dependsOn }) =>
+      id !== task.id &&
+      dependsOn.length === waitsFor.size &&
+      dependsOn.every((parent) => waitsFor.has(parent)),
+  );
 }
 
 /** Turns names into unique keys: "Count genes" becomes "count-genes". */
