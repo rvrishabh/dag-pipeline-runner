@@ -89,7 +89,8 @@ One transaction inserts the execution as `queued` and copies its tasks. Tasks wi
 ```sql
 UPDATE task_runs
 SET status = 'running', attempt = attempt + 1, worker_id = $1,
-    started_at = now(), lease_expires_at = now() + interval '15 seconds'
+    started_at = clock_timestamp(),
+    lease_expires_at = clock_timestamp() + interval '15 seconds'
 WHERE id = (
   SELECT id FROM task_runs
   WHERE status = 'ready'
@@ -108,7 +109,7 @@ A worker with a free slot claims again immediately after a successful claim. Whe
 
 All of this happens in one `READ COMMITTED` transaction:
 
-1. Lock the execution row with `SELECT ... FOR UPDATE`.
+1. Lock the execution row with `SELECT ... FOR NO KEY UPDATE`. Other finishes wait, but claims can still record events.
 2. Update the task to `succeeded` or `failed`, but only where `status = 'running'` and `attempt` and `worker_id` match this run. If no row matches, the result is stale: roll back and discard it.
 3. On success, move each `pending` child to `ready` if all its dependencies have succeeded.
 4. On failure, move every `pending` descendant to `skipped` and record the failed task's key in `blocked_by_key`.
@@ -148,8 +149,8 @@ If at least one worker is alive with a free slot, an abandoned task restarts wit
 
 ### Shutdown and database outages
 
-- On `SIGTERM`, a worker stops claiming, aborts its tasks and expires their leases, so another worker can pick them up straight away. This uses one attempt.
-- If the database is unreachable when a task finishes, the worker retries saving until its lease ends. After that, recovery takes over.
+- On `SIGTERM`, a worker stops claiming, aborts its tasks and puts them back in the queue, so another worker can pick them up straight away. This uses one attempt.
+- If a result can't be saved, the worker stops renewing the lease and retries until it ends. After that, recovery takes over, so a task can't stay "running" forever.
 
 ## 6. Live updates
 
@@ -159,7 +160,7 @@ If at least one worker is alive with a free slot, an abandoned task restarts wit
 
 Events say only **that** something changed, never what the new state is. The screen always shows data read from Postgres.
 
-Missed events are covered: when the browser reconnects, it refetches everything on screen. When the API's `LISTEN` connection reconnects, it sends a `resync` event that does the same.
+Missed events are covered: when the browser reconnects, or its tab is shown again, it refetches everything on screen. When the API's `LISTEN` connection reconnects, it sends a `resync` event that does the same.
 
 **Why SSE.** Updates only flow from server to browser. WebSockets would add two-way messaging we don't need. Polling is simpler, but slower to react and wasteful when nothing changes.
 
@@ -201,7 +202,7 @@ The backend layout and its rules are in [file structure](FILE_STRUCTURE.md).
 
 `docker compose up` starts Postgres, a one-off migrate-and-seed step, the API, two workers and the web app at `http://localhost:8080`. No `.env` file or account is needed.
 
-The seed can be run repeatedly. It creates two pipelines: a successful RNA-Seq example, and one where "Count genes" fails, so a skipped task and a surviving branch are visible at once. All domain-specific content lives in the seed; the engine is generic.
+The seed can be run repeatedly. It creates two pipelines and runs each once: a successful RNA-Seq example, and one where "Count genes" fails, so a skipped task and a surviving branch are visible at once. All domain-specific content lives in the seed; the engine is generic.
 
 ## 10. Testing
 

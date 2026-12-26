@@ -42,6 +42,7 @@ Creating an execution copies the tasks and dependencies into the second group. E
 |---|---|---|
 | `id` | uuid | Primary key |
 | `pipeline_id` | uuid | References `pipelines` |
+| `position` | integer | The order the user listed the tasks in |
 | `key` | text | Required; unique with `pipeline_id` |
 | `name` | text | Required |
 | `config` | jsonb | Required; see section 6 |
@@ -76,7 +77,7 @@ The primary key is both columns, which prevents duplicates. The API checks that 
 |---|---|---|
 | `id` | uuid | Primary key |
 | `execution_id` | uuid | References `executions` |
-| `key`, `name`, `config` | text, text, jsonb | Copied from the definition; `key` is unique with `execution_id` |
+| `position`, `key`, `name`, `config` | integer, text, text, jsonb | Copied from the definition; `key` is unique with `execution_id` |
 | `status` | enum | `pending`, `ready`, `running`, `succeeded`, `failed`, `skipped` |
 | `attempt` | integer | Starts at 0; goes up by 1 on each claim |
 | `worker_id` | text | Set only while running |
@@ -285,8 +286,9 @@ The example shows two of the six tasks. The UI calculates durations from the sta
 |---|---|---|
 | `execution.changed` | `{ "executionId", "pipelineId" }` | Refetches that execution, its timeline and its pipeline |
 | `resync` | `{}` | Refetches everything on screen, because events may have been missed |
+| `ping` | `{}` | Nothing. Sent every 15 seconds; if none arrives for 40 seconds, the browser reconnects |
 
-The server also sends a comment line every 15 seconds to keep the connection open. These messages carry no state, so one that is late or repeated cannot show wrong data.
+These messages carry no state, so one that is late or repeated cannot show wrong data.
 
 ## 11. Errors
 
@@ -307,8 +309,10 @@ Every error has the same shape:
 | 400 | `VALIDATION_FAILED` | A field breaks a rule; `details` lists each field |
 | 400 | `UNKNOWN_DEPENDENCY` | `dependsOn` names a task that doesn't exist |
 | 400 | `PIPELINE_HAS_CYCLE` | Dependencies form a cycle |
+| 400 | `BAD_REQUEST` | The request can't be read, for example malformed JSON |
 | 404 | `NOT_FOUND` | No pipeline or execution has that id |
 | 409 | `PIPELINE_NAME_TAKEN` | The name is already used |
+| 503 | `SERVICE_UNAVAILABLE` | `GET /health` can't reach the database |
 | 500 | `INTERNAL_ERROR` | Anything unexpected; internal details are logged, not returned |
 
 A failed **task** is not an API error. The request succeeds with `200`, and the failure appears in the task's `status` and `errorMessage`.

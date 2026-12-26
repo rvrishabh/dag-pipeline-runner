@@ -9,15 +9,16 @@ backend/
   prisma/
     schema.prisma
     migrations/
-    seed.ts                             two example pipelines
   src/
     main.ts                             starts the API
     app.module.ts                       modules the API uses
-    app.setup.ts                        validation, error filter, Swagger; shared with API tests
+    app.setup.ts                        validation and error filter; shared with API tests
     worker.ts                           starts the worker
     worker.module.ts                    modules the worker uses
+    seed.ts                             creates two example pipelines
 
     config/
+      config.module.ts
       env.validation.ts                 stops startup if a setting is missing or invalid
     prisma/
       prisma.module.ts
@@ -28,12 +29,14 @@ backend/
         error-codes.ts
       filters/
         http-exception.filter.ts        gives every error the same shape
+      validation/                       shared input rules
 
     modules/
       pipelines/                        define and list pipelines
         pipelines.module.ts
         pipelines.controller.ts
         pipelines.service.ts
+        task-config.ts                  how a simulated task behaves
         dto/
           create-pipeline.dto.ts
           pipeline.response.dto.ts
@@ -60,6 +63,7 @@ backend/
         engine.constants.ts             lease, heartbeat, polling and attempt limits
         services/
           worker-loop.service.ts        claims tasks and fills free slots
+          task-lease.ts                 renews a task's lease, or stops the task
           recovery.service.ts           retries tasks whose worker died
         repositories/
           engine.repository.ts          claim, heartbeat, finish, recover (raw SQL)
@@ -86,10 +90,12 @@ backend/
         health.controller.ts
 
   test/
-    helpers/                            test database and graph builders
+    helpers/                            test database, engine and API
     engine/                             engine tests on a real Postgres
     api/                                HTTP tests
-  Dockerfile                            one image, used by the API and the worker
+  scripts/
+    local-stack.ts                      runs everything without Docker
+  Dockerfile                            one image for the API, workers and setup
 ```
 
 ## 2. What each layer does

@@ -1,36 +1,96 @@
 # Pipeline Runner
 
-> Outline only. Each section is filled in as that part is built and tested.
+Define a pipeline as a graph of tasks, run it with one click, and watch each task live. Tasks run in dependency order, and in parallel where possible.
 
-## 1. What it is
-Two lines and a screenshot of a running execution.
+![An execution with one failed task, one skipped task, and lanes showing when each task ran](docs/execution.png)
 
-## 2. Run it
-- Prerequisite: Docker
-- The single command: `docker compose up`
-- The URL to open
+## Run it
 
-## 3. One-minute demo
-1. Run the pipeline that succeeds and watch tasks run in parallel.
-2. Run the one that fails and see which tasks are skipped, and why.
-3. Kill a worker during a run and watch another worker retry its task.
+You need Docker with Compose. From this folder:
 
-## 4. How it works
-Architecture diagram, task states, and links to the documents in `docs/`.
+```bash
+docker compose up
+```
 
-## 5. Decisions and tradeoffs
-- Postgres as the queue, instead of BullMQ and Redis
-- Separate workers, instead of running tasks inside the API
-- SSE, instead of WebSockets or polling
-- Simulated tasks behind an interface
-- Copying the pipeline into each execution
-- An event history alongside current state, instead of event sourcing
+Open <http://localhost:8080>. The first start takes a minute or two to build. It creates two example pipelines and runs each once. API docs are at <http://localhost:8080/api/docs>.
 
-## 6. Failure and recovery
-What happens when a task fails, a worker dies or the browser disconnects.
+- If port 8080 is taken: `WEB_PORT=9000 docker compose up`
+- To remove everything, including saved data: `docker compose down -v`
 
-## 7. Tests
-How to run them and what they prove.
+**Without Docker** (Node 24.9 or later): `npm run setup`, then `npm start`. This downloads and runs a real Postgres in `.data/`.
 
-## 8. Limits and next steps
-Known limits, what was left out and why, and how the system would scale.
+## One-minute demo
+
+1. Open **RNA-Seq analysis** and run it. "Count genes" and "Align stats" run at the same time.
+2. Open the latest execution of **RNA-Seq (bad sample)**. "Count genes" failed, "Report" was skipped because of it, and "Align stats" still finished.
+3. Run a pipeline and kill a worker while a task is running:
+
+   ```bash
+   docker kill pipeline-runner-worker-1
+   ```
+
+   If that worker had the task, the other one restarts it within about 20 seconds, and the timeline says why. Run `docker compose up -d` to bring the worker back.
+
+## How it works
+
+```
+React ──REST──> API ──────────> Postgres <────────── Worker x2
+  ^              │                 │            (each runs up to 4 tasks)
+  └─────SSE──────┘<─LISTEN/NOTIFY──┘
+```
+
+- **Postgres** holds the pipelines, the state of every execution, and the task queue.
+- **Workers** claim ready tasks with `FOR UPDATE SKIP LOCKED`, so no two workers get the same one.
+- **Finishing a task** saves its result, releases or skips later tasks, closes the execution and records the events, all in one transaction.
+- **The browser** is told only that something changed, then fetches the current state.
+
+| Document | Contents |
+|---|---|
+| [Requirements](docs/PRD.md) | What it does, and what is out of scope |
+| [System design](docs/SYSTEM_DESIGN.md) | Execution engine, failure handling, scaling |
+| [API and database](docs/API_AND_DB_DESIGN.md) | Tables, endpoints, errors |
+| [File structure](docs/FILE_STRUCTURE.md) | Where code goes, and why |
+
+A good place to start reading code is [engine.repository.ts](backend/src/modules/engine/repositories/engine.repository.ts), which holds every state change of a running execution.
+
+## Decisions and tradeoffs
+
+| Decision | Why | Cost |
+|---|---|---|
+| Postgres as the queue, not Redis with BullMQ | "Task finished" and "next tasks ready" are saved together or not at all. Two stores could disagree after a crash. | We wrote claiming and crash recovery ourselves, and throughput is lower than Redis |
+| Workers separate from the API | A worker can crash or be added without affecting the API | More processes to run |
+| Leases for crash recovery | No coordinator is needed: any worker can take over an abandoned task | A task may run twice, though only one result is kept. Real tasks must be safe to repeat. |
+| No automatic retry when a task reports an error | It would usually fail the same way again | A temporary error needs a manual re-run |
+| Server-Sent Events, not WebSockets or polling | Updates only flow one way, and browsers reconnect easily | One open connection per visible tab |
+| Each execution copies its pipeline | Past executions can't change, even if editing is added later | Some duplicated rows |
+| An event history next to the current state | Shows how an execution got here, while reads stay simple | One more table to write to |
+| Simulated tasks behind a `TaskRunner` interface | Safe to run, and failures are easy to show | No real work is done yet |
+
+## When things go wrong
+
+| Situation | What happens |
+|---|---|
+| A task fails | Everything that depends on it is skipped, other branches finish, and the execution is marked failed |
+| A worker crashes | Another worker retries its tasks, up to 3 attempts in total, then marks them failed |
+| A worker is stopped normally | It puts its tasks back in the queue at once |
+| A slow worker reports after losing its task | The result is rejected |
+| The database restarts | The API and workers reconnect and carry on |
+| The browser loses its connection | A banner appears, and the page catches up on reconnection |
+
+## Tests
+
+```bash
+npm run setup
+npm test
+```
+
+The engine tests use a real Postgres, because its locking is what makes the engine correct. They include parents that finish at the same moment, workers that die, late results, and random graphs compared with independently calculated answers. No database setup is needed.
+
+`npm run check` runs the type checks and linters.
+
+## Limits and next steps
+
+- **Left out on purpose:** login, editing or deleting pipelines, cancelling, scheduling, and real commands. The brief doesn't ask for them.
+- **The queue is first come, first served.** One large pipeline can delay others. Next step: fair sharing between users.
+- **Lists aren't paginated.** History shows the latest 50 executions.
+- **Scaling:** add workers first (`docker compose up --scale worker=6`). If the queue itself becomes the bottleneck, workers can get tasks from BullMQ or SQS through the `TaskSource` interface, with Postgres still holding the truth. See [the scaling path](docs/SYSTEM_DESIGN.md#7-scaling-path).
