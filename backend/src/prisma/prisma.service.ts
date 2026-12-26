@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Env } from '../config/env.validation';
 import { Prisma, PrismaClient } from '../generated/prisma/client';
+import { connectionOptions } from './connection';
 
 /** A database client inside an open transaction. */
 export type Tx = Prisma.TransactionClient;
@@ -11,12 +12,7 @@ export type Tx = Prisma.TransactionClient;
 export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   constructor(config: ConfigService<Env, true>) {
     super({
-      adapter: new PrismaPg({
-        connectionString: config.get('DATABASE_URL', { infer: true }),
-        connectionTimeoutMillis: 5_000,
-        // The adapter drops time zone offsets, so times are only right in UTC.
-        options: '-c timezone=UTC',
-      }),
+      adapter: new PrismaPg(connectionOptions(config.get('DATABASE_URL', { infer: true }))),
       transactionOptions: { maxWait: 5_000, timeout: 10_000 },
     });
   }

@@ -15,6 +15,14 @@ export class AppException extends HttpException {
     return new AppException(HttpStatus.NOT_FOUND, ErrorCode.NotFound, `${what} not found`);
   }
 
+  static databaseUnavailable() {
+    return new AppException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      ErrorCode.ServiceUnavailable,
+      "The database isn't answering. Try again in a moment.",
+    );
+  }
+
   static validation(fields: FieldError[]) {
     const message = fields[0]?.message ?? 'The request is not valid';
     return new AppException(HttpStatus.BAD_REQUEST, ErrorCode.ValidationFailed, message, {

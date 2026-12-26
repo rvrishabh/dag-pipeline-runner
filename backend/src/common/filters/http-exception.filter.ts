@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@n
 import type { FastifyReply } from 'fastify';
 import { AppException } from '../errors/app.exception';
 import { ErrorCode } from '../errors/error-codes';
+import { isDatabaseUnavailable } from '../../prisma/connection';
 
 /** Gives every error the same shape and never leaks internal details. */
 @Catch()
@@ -19,7 +20,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     void reply.status(status).send({ error: { code, message, ...(details ? { details } : {}) } });
   }
 
-  private describe(exception: unknown) {
+  private describe(exception: unknown): Pick<AppException, 'code' | 'message' | 'details'> & {
+    status: number;
+  } {
     if (exception instanceof AppException) {
       const { code, message, details } = exception;
       return { status: exception.getStatus(), code, message, details };
@@ -28,6 +31,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status !== undefined) {
       const code = status === 404 ? ErrorCode.NotFound : ErrorCode.BadRequest;
       return { status, code, message: (exception as Error).message };
+    }
+    if (isDatabaseUnavailable(exception)) {
+      this.logger.error(`Database unavailable: ${(exception as Error).message.trim()}`);
+      return this.describe(AppException.databaseUnavailable());
     }
     this.logger.error(exception instanceof Error ? exception.stack : exception);
     return { status: 500, code: ErrorCode.InternalError, message: 'Something went wrong' };

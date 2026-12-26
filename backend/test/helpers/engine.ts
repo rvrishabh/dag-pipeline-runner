@@ -49,6 +49,7 @@ export async function startEngine(overrides: Partial<EngineOptions> = {}) {
   const running = new Set<{ stop(): Promise<void> }>();
 
   return {
+    databaseUrl: database.url,
     engine,
     executions,
     prisma,
