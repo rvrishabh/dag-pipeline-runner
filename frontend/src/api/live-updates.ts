@@ -38,7 +38,6 @@ export function startLiveUpdates(client: QueryClient, onStatus: (isConnected: bo
       refetch('all');
     });
     source.addEventListener('ping', () => reconnectAfter(SILENCE_LIMIT_MS));
-    source.addEventListener('resync', () => refetch('all'));
     source.addEventListener('execution.changed', (message) => {
       reconnectAfter(SILENCE_LIMIT_MS);
       const { executionId, pipelineId } = JSON.parse(message.data as string) as {

@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Client } from 'pg';
 import { startApi, task } from '../helpers/api';
 
 describe('Executions API', () => {
@@ -60,29 +62,39 @@ describe('Executions API', () => {
 });
 
 describe('Live updates', () => {
-  it('announces changes, recovers from a lost database connection, and shuts down', async () => {
+  it('announces changes, and ends when changes could be missed', async () => {
     const api = await startApi();
     const { body: pipeline } = await api.post('/pipelines', { name: 'Live', tasks: [task('a')] });
     await api.app.listen(0, '127.0.0.1');
-    const response = await fetch(`${await api.app.getUrl()}/api/v1/stream`);
-    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    const url = `${await api.app.getUrl()}/api/v1/stream`;
 
-    let received = '';
-    const reading = (async () => {
-      for await (const chunk of response.body!) received += Buffer.from(chunk).toString();
-    })().catch(() => undefined);
-    const waitFor = async (text: string) => {
-      for (let i = 0; i < 200 && !received.includes(text); i++) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
+    /** Connects like a browser: tries again until the server accepts. */
+    const connect = async () => {
+      let response = await fetch(url);
+      while (response.status === 503) {
+        await sleep(50);
+        response = await fetch(url);
       }
-      expect(received).toContain(text);
+      expect(response.headers.get('content-type')).toContain('text/event-stream');
+      const stream = { received: '', hasEnded: false };
+      void (async () => {
+        for await (const chunk of response.body!) stream.received += Buffer.from(chunk).toString();
+      })()
+        .catch(() => undefined)
+        .finally(() => (stream.hasEnded = true));
+      return stream;
     };
-    await waitFor('event: ping');
+    const waitUntil = async (isDone: () => boolean) => {
+      for (let i = 0; i < 200 && !isDone(); i++) await sleep(25);
+      expect(isDone()).toBe(true);
+    };
 
-    const first = await api.post(`/pipelines/${pipeline.id}/executions`);
-    await waitFor(`data: {"executionId":"${first.body.id}","pipelineId":"${pipeline.id}"}`);
+    const first = await connect();
+    await waitUntil(() => first.received.includes('event: ping'));
+    const { body } = await api.post(`/pipelines/${pipeline.id}/executions`);
+    const message = `data: {"executionId":"${body.id}","pipelineId":"${pipeline.id}"}`;
+    await waitUntil(() => first.received.includes(message));
 
-    const { Client } = await import('pg');
     const admin = new Client({ connectionString: api.database.url });
     await admin.connect();
     await admin.query(
@@ -90,11 +102,14 @@ describe('Live updates', () => {
        WHERE datname = current_database() AND query LIKE 'LISTEN%'`,
     );
     await admin.end();
-    await waitFor('event: resync');
-    const second = await api.post(`/pipelines/${pipeline.id}/executions`);
-    await waitFor(second.body.id);
+    await waitUntil(() => first.hasEnded);
+    expect((await fetch(url)).status).toBe(503);
+
+    const second = await connect();
+    const later = await api.post(`/pipelines/${pipeline.id}/executions`);
+    await waitUntil(() => second.received.includes(later.body.id));
 
     await api.close();
-    await reading;
+    await waitUntil(() => second.hasEnded);
   });
 });

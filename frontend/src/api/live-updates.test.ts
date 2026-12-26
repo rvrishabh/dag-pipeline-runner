@@ -43,12 +43,10 @@ afterEach(() => {
 
 const refetched = () => invalidate.mock.calls.map(([filters]) => filters?.queryKey);
 
-it('refetches everything on connection and resync', async () => {
+it('refetches everything on connection', async () => {
   FakeEventSource.last.send('open');
   await vi.advanceTimersByTimeAsync(0);
-  FakeEventSource.last.send('resync', {});
-  await vi.advanceTimersByTimeAsync(0);
-  expect(refetched()).toEqual([[], []]);
+  expect(refetched()).toEqual([[]]);
   expect(onStatus).toHaveBeenLastCalledWith(true);
 });
 
@@ -67,7 +65,7 @@ it('combines a burst, and still refetches for a change that arrives during a ref
   let finish = () => {};
   invalidate.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
   const change = { executionId: 'e', pipelineId: 'p' };
-  FakeEventSource.last.send('resync', {});
+  FakeEventSource.last.send('open');
   for (let i = 0; i < 50; i++) FakeEventSource.last.send('execution.changed', change);
   expect(invalidate).toHaveBeenCalledTimes(1);
   finish();

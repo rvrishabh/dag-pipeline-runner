@@ -24,14 +24,17 @@ export class StreamController {
    * `ping` keeps the connection open and shows the browser that it still works.
    */
   @Sse()
-  @ApiOperation({ summary: 'Server-Sent Events: execution.changed, resync and ping' })
+  @ApiOperation({ summary: 'Server-Sent Events: execution.changed and ping' })
   stream(): Observable<MessageEvent> {
-    const { messages } = this.listener;
+    const changes = this.listener.watch();
     const pings = interval(PING_MS).pipe(
       startWith(0),
       map((): MessageEvent => ({ type: 'ping', data: {} })),
-      takeUntil(messages.pipe(ignoreElements(), endWith(null))),
+      takeUntil(changes.pipe(ignoreElements(), endWith(null))),
     );
-    return merge(messages, pings);
+    return merge(
+      changes.pipe(map((data): MessageEvent => ({ type: 'execution.changed', data }))),
+      pings,
+    );
   }
 }
