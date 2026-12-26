@@ -133,7 +133,7 @@ RNA-Seq (bad sample) · ✕ Failed · 20s
 ## 9. Definition of done
 
 - Every acceptance criterion above works in the UI.
-- `docker compose up` on a clean machine leads to a working app with two example pipelines, one of which fails.
+- `docker compose up` on a clean machine leads to a working app with three example pipelines, one of which fails.
 - Killing a worker mid-run does not leave the execution stuck.
 - The README explains how to run the system and the tradeoffs made.
 - The git history shows the work in small, meaningful commits.

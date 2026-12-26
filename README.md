@@ -12,7 +12,7 @@ You need Docker with Compose. From this folder:
 docker compose up
 ```
 
-Open <http://localhost:8080>. The first start takes a minute or two to build. It creates two example pipelines and runs each once. API docs are at <http://localhost:8080/api/docs>.
+Open <http://localhost:8080>. The first start takes a minute or two to build. It creates three example pipelines and runs each once. API docs are at <http://localhost:8080/api/docs>.
 
 - If port 8080 is taken: `WEB_PORT=9000 docker compose up`
 - To remove everything, including saved data: `docker compose down -v`
@@ -21,9 +21,10 @@ Open <http://localhost:8080>. The first start takes a minute or two to build. It
 
 ## One-minute demo
 
-1. Open **RNA-Seq analysis** and run it. "Count genes" and "Align stats" run at the same time.
+1. Open **Variant calling (4 samples)** and run it. Four samples run in parallel, and "Merge variants" waits for all of them.
 2. Open the latest execution of **RNA-Seq (bad sample)**. "Count genes" failed, "Report" was skipped because of it, and "Align stats" still finished.
-3. Run a pipeline and kill a worker while a task is running:
+3. Create your own: **New pipeline**, then **Add parallel task** for a task that runs at the same time, or **Add next task** for one that waits.
+4. Run a pipeline and kill a worker while a task is running:
 
    ```bash
    docker kill pipeline-runner-worker-1
@@ -88,7 +89,7 @@ npm run setup
 npm test
 ```
 
-The engine tests use a real Postgres, because its locking is what makes the engine correct. They include parents that finish at the same moment, workers that die, late results, a network that goes silent, and random graphs compared with independently calculated answers. No database setup is needed.
+The engine tests use a real Postgres, because its locking is what makes the engine correct. They include parents that finish at the same moment, workers that die, late results, up to 48 parallel branches, a network that goes silent, and random graphs compared with independently calculated answers. No database setup is needed.
 
 `npm run check` runs the type checks and linters.
 

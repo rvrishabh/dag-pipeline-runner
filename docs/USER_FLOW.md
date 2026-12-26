@@ -31,7 +31,7 @@ flowchart LR
 2. The page calls `GET /pipelines` and shows each pipeline with the status of its latest execution.
 3. It opens `GET /stream` and keeps it open. As soon as this connects, the page fetches its data once more, in case something changed in between.
 
-On the first start there are already two example pipelines, each run once.
+On the first start there are already three example pipelines, each run once.
 
 ## 3. Creating a pipeline
 
@@ -53,6 +53,9 @@ sequenceDiagram
   Web->>User: Opens the pipeline page
 ```
 
+- **Add parallel task** creates a task that waits for the same tasks as the current one, so both start together. **Add next task** creates one that waits for the current one.
+- To join branches, tick each of them under "Starts after".
+- A line under each task says when it starts and which tasks start with it.
 - The user never types a task key. The browser makes it from the name: "Count genes" becomes `count-genes`.
 - A task that would cause a cycle can't be ticked under "Starts after". It is shown as "runs later".
 

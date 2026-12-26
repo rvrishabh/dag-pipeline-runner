@@ -168,11 +168,13 @@ After the decisions: [security and warning fixes](#security-and-warning-fixes) a
 
 ## 13. Pipelines are created in a form, not drawn
 
-**Decision.** Tasks are added in a form, with checkboxes for "starts after". A graph above the form updates while you type.
+**Decision.** Tasks are added in a form, with checkboxes for "starts after". "Add parallel task" and "Add next task" set those checkboxes for the common cases. A graph above the form updates while you type.
 
 **Options.** A drag-and-drop editor, a JSON or YAML text box, or a form.
 
 **Why.** A form works with a keyboard and on a phone, and can explain errors next to the field. It also can't create a cycle, because tasks that would cause one can't be ticked. The server checks for cycles as well, because requests don't have to come from the form.
+
+**What changed after trying it.** Tasks could always run in parallel, but nothing on the screen said so, and it looked impossible. The two buttons, a line saying what each task starts with, and an example with four parallel samples were added.
 
 **Trade-off.** Large pipelines are easier to draw than to fill in.
 
