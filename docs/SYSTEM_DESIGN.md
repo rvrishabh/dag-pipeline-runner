@@ -2,7 +2,7 @@
 
 Status: approved
 
-Related: [PRD](PRD.md) · [API and database design](API_AND_DB_DESIGN.md)
+Related: [PRD](PRD.md) · [API and database design](API_AND_DB_DESIGN.md) · [Decisions](DECISIONS.md) · [User flow](USER_FLOW.md)
 
 ## 1. Goal
 
@@ -150,6 +150,8 @@ If at least one worker is alive with a free slot, an abandoned task restarts wit
 ### Shutdown and database outages
 
 - On `SIGTERM`, a worker stops claiming, aborts its tasks and puts them back in the queue, so another worker can pick them up straight away. This uses one attempt.
+- No wait on the database is unlimited. A connection that stays silent for 8 seconds is closed, and Postgres drops a transaction left idle for 5 seconds. A worker that vanishes in the middle of a save therefore can't keep its lock and block recovery.
+- While the database is unreachable, the API answers `503` and workers keep trying.
 - If a result can't be saved, the worker stops renewing the lease and retries until it ends. After that, recovery takes over, so a task can't stay "running" forever.
 
 ## 6. Live updates
@@ -160,7 +162,7 @@ If at least one worker is alive with a free slot, an abandoned task restarts wit
 
 Events say only **that** something changed, never what the new state is. The screen always shows data read from Postgres.
 
-Missed events are covered: when the browser reconnects, or its tab is shown again, it refetches everything on screen. When the API's `LISTEN` connection reconnects, it sends a `resync` event that does the same.
+Missed events are covered: when the browser reconnects, or its tab is shown again, it refetches everything on screen. If the API loses its `LISTEN` connection, it ends every stream and refuses new ones until it is back. The browser then shows that updates are paused, and reconnects.
 
 **Why SSE.** Updates only flow from server to browser. WebSockets would add two-way messaging we don't need. Polling is simpler, but slower to react and wasteful when nothing changes.
 
@@ -191,7 +193,7 @@ Fair sharing between users is not handled: the queue is first come, first served
 pipeline-runner/
   docker-compose.yml
   README.md
-  docs/                    PRD, system design, API and database design
+  docs/                    PRD, designs, decisions, user flow
   backend/                 API and worker
   frontend/
 ```
@@ -216,6 +218,8 @@ Engine tests run against a real Postgres, because the guarantees depend on its l
 | One branch fails | Descendants are skipped, the other branch finishes, the execution fails |
 | A lease expires | The task is retried, and fails after 3 attempts |
 | An old worker reports late | Its result is rejected, and no event is recorded |
+| A worker's network goes silent in the middle of a save | Its lock is released and another worker finishes the task |
+| The database goes silent | The API answers `503` in time and recovers |
 | Events compared with final states | Every state change has a matching event |
 | Random graphs with random failures | Every execution reaches a final state, and no task starts before its dependencies succeed |
 

@@ -50,10 +50,14 @@ React ──REST──> API ──────────> Postgres <───�
 | [System design](docs/SYSTEM_DESIGN.md) | Execution engine, failure handling, scaling |
 | [API and database](docs/API_AND_DB_DESIGN.md) | Tables, endpoints, errors |
 | [File structure](docs/FILE_STRUCTURE.md) | Where code goes, and why |
+| [Decisions](docs/DECISIONS.md) | Every decision with its tradeoffs, warnings fixed, and problems found by trying to break the app |
+| [User flow](docs/USER_FLOW.md) | What the user does and which API calls follow |
 
 A good place to start reading code is [engine.repository.ts](backend/src/modules/engine/repositories/engine.repository.ts), which holds every state change of a running execution.
 
 ## Decisions and tradeoffs
+
+The main ones. [Decisions](docs/DECISIONS.md) has the full list, with the options that were rejected.
 
 | Decision | Why | Cost |
 |---|---|---|
@@ -74,7 +78,7 @@ A good place to start reading code is [engine.repository.ts](backend/src/modules
 | A worker crashes | Another worker retries its tasks, up to 3 attempts in total, then marks them failed |
 | A worker is stopped normally | It puts its tasks back in the queue at once |
 | A slow worker reports after losing its task | The result is rejected |
-| The database restarts | The API and workers reconnect and carry on |
+| The database restarts or stops answering | The API answers `503` instead of hanging. The API and workers reconnect and carry on. |
 | The browser loses its connection | A banner appears, and the page catches up on reconnection |
 
 ## Tests
@@ -84,7 +88,7 @@ npm run setup
 npm test
 ```
 
-The engine tests use a real Postgres, because its locking is what makes the engine correct. They include parents that finish at the same moment, workers that die, late results, and random graphs compared with independently calculated answers. No database setup is needed.
+The engine tests use a real Postgres, because its locking is what makes the engine correct. They include parents that finish at the same moment, workers that die, late results, a network that goes silent, and random graphs compared with independently calculated answers. No database setup is needed.
 
 `npm run check` runs the type checks and linters.
 

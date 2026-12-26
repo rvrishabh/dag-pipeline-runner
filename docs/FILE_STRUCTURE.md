@@ -23,6 +23,7 @@ backend/
     prisma/
       prisma.module.ts
       prisma.service.ts
+      connection.ts                     time limits, and spotting an unreachable database
     common/
       errors/
         app.exception.ts
@@ -90,7 +91,7 @@ backend/
         health.controller.ts
 
   test/
-    helpers/                            test database, engine and API
+    helpers/                            test database, engine, API and network
     engine/                             engine tests on a real Postgres
     api/                                HTTP tests
   scripts/

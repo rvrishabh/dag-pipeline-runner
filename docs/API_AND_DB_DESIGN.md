@@ -138,7 +138,7 @@ REST with JSON under `/api/v1`. Interactive docs are at `/api/docs`.
 | `GET /pipelines/:id/executions` | The latest 50 executions, newest first | `200` |
 | `GET /executions/:id` | One execution with its tasks | `200` |
 | `GET /executions/:id/events` | The execution's timeline | `200` |
-| `GET /stream` | Live change notifications (SSE) | `200` |
+| `GET /stream` | Live change notifications (SSE) | `200` or `503` |
 | `GET /health` | API and database check | `200` or `503` |
 
 ## 5. Create a pipeline
@@ -285,8 +285,9 @@ The example shows two of the six tasks. The UI calculates durations from the sta
 | Message | Data | What the browser does |
 |---|---|---|
 | `execution.changed` | `{ "executionId", "pipelineId" }` | Refetches that execution, its timeline and its pipeline |
-| `resync` | `{}` | Refetches everything on screen, because events may have been missed |
 | `ping` | `{}` | Nothing. Sent every 15 seconds; if none arrives for 40 seconds, the browser reconnects |
+
+Each time the browser connects, it refetches everything on screen, because changes may have been missed. The stream ends, and new connections get `503`, while the API has no database connection to learn about changes from.
 
 These messages carry no state, so one that is late or repeated cannot show wrong data.
 
@@ -312,7 +313,7 @@ Every error has the same shape:
 | 400 | `BAD_REQUEST` | The request can't be read, for example malformed JSON |
 | 404 | `NOT_FOUND` | No pipeline or execution has that id |
 | 409 | `PIPELINE_NAME_TAKEN` | The name is already used |
-| 503 | `SERVICE_UNAVAILABLE` | `GET /health` can't reach the database |
+| 503 | `SERVICE_UNAVAILABLE` | The database can't be reached or doesn't answer in time |
 | 500 | `INTERNAL_ERROR` | Anything unexpected; internal details are logged, not returned |
 
 A failed **task** is not an API error. The request succeeds with `200`, and the failure appears in the task's `status` and `errorMessage`.
