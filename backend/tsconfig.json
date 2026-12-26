@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "module": "node20",
+    "isolatedModules": true,
+    "target": "ES2023",
+    "lib": ["ES2024"],
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node", "jest"],
+    "outDir": "./dist"
+  },
+  "include": ["src", "test", "scripts", "prisma.config.ts"]
+}

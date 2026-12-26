@@ -1,0 +1,142 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  // Jest resolves .ts files only without an extension.
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Partial indexes and check constraints are written by hand in the migration,
+// because this schema language cannot express them.
+
+enum ExecutionStatus {
+  queued
+  running
+  succeeded
+  failed
+
+  @@map("execution_status")
+}
+
+enum TaskRunStatus {
+  pending
+  ready
+  running
+  succeeded
+  failed
+  skipped
+
+  @@map("task_run_status")
+}
+
+// ---------- Definition ----------
+
+model Pipeline {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String         @unique
+  description String?
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  tasks       PipelineTask[]
+  executions  Execution[]
+
+  @@map("pipelines")
+}
+
+model PipelineTask {
+  id           String                   @id @default(uuid()) @db.Uuid
+  pipelineId   String                   @map("pipeline_id") @db.Uuid
+  position     Int
+  key          String
+  name         String
+  config       Json
+  pipeline     Pipeline                 @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  dependencies PipelineTaskDependency[] @relation("task")
+  dependents   PipelineTaskDependency[] @relation("dependsOn")
+
+  @@unique([pipelineId, key])
+  @@map("pipeline_tasks")
+}
+
+model PipelineTaskDependency {
+  taskId          String       @map("task_id") @db.Uuid
+  dependsOnTaskId String       @map("depends_on_task_id") @db.Uuid
+  task            PipelineTask @relation("task", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOn       PipelineTask @relation("dependsOn", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, dependsOnTaskId])
+  @@map("pipeline_task_dependencies")
+}
+
+// ---------- History ----------
+
+model Execution {
+  id         String          @id @default(uuid()) @db.Uuid
+  pipelineId String          @map("pipeline_id") @db.Uuid
+  status     ExecutionStatus @default(queued)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt  DateTime?       @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime?       @map("finished_at") @db.Timestamptz(3)
+  pipeline   Pipeline        @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  tasks      TaskRun[]
+  events     Event[]
+
+  @@index([pipelineId, createdAt(sort: Desc)])
+  @@map("executions")
+}
+
+/// One task within one execution. Rows with status `ready` are the queue.
+model TaskRun {
+  id             String              @id @default(uuid()) @db.Uuid
+  executionId    String              @map("execution_id") @db.Uuid
+  position       Int
+  key            String
+  name           String
+  config         Json
+  status         TaskRunStatus       @default(pending)
+  attempt        Int                 @default(0)
+  workerId       String?             @map("worker_id")
+  leaseExpiresAt DateTime?           @map("lease_expires_at") @db.Timestamptz(3)
+  readyAt        DateTime?           @map("ready_at") @db.Timestamptz(3)
+  startedAt      DateTime?           @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?           @map("finished_at") @db.Timestamptz(3)
+  errorMessage   String?             @map("error_message")
+  blockedByKey   String?             @map("blocked_by_key")
+  execution      Execution           @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  dependencies   TaskRunDependency[] @relation("task")
+  dependents     TaskRunDependency[] @relation("dependsOn")
+  events         Event[]
+
+  @@unique([executionId, key])
+  @@map("task_runs")
+}
+
+model TaskRunDependency {
+  taskRunId          String  @map("task_run_id") @db.Uuid
+  dependsOnTaskRunId String  @map("depends_on_task_run_id") @db.Uuid
+  taskRun            TaskRun @relation("task", fields: [taskRunId], references: [id], onDelete: Cascade)
+  dependsOn          TaskRun @relation("dependsOn", fields: [dependsOnTaskRunId], references: [id], onDelete: Cascade)
+
+  @@id([taskRunId, dependsOnTaskRunId])
+  @@index([dependsOnTaskRunId])
+  @@map("task_run_dependencies")
+}
+
+/// Append-only history. Current state lives in Execution and TaskRun.
+model Event {
+  id          BigInt    @id @default(autoincrement())
+  executionId String    @map("execution_id") @db.Uuid
+  taskRunId   String?   @map("task_run_id") @db.Uuid
+  attempt     Int?
+  type        String
+  message     String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  taskRun     TaskRun?  @relation(fields: [taskRunId], references: [id], onDelete: Cascade)
+
+  @@index([executionId, id])
+  @@map("events")
+}
