@@ -204,7 +204,7 @@ The backend layout and its rules are in [file structure](FILE_STRUCTURE.md).
 
 `docker compose up` starts Postgres, a one-off migrate-and-seed step, the API, two workers and the web app at `http://localhost:8080`. No `.env` file or account is needed.
 
-The seed can be run repeatedly. It creates three pipelines and runs each once: a successful RNA-Seq example, one with four samples in parallel, and one where "Count genes" fails, so a skipped task and a surviving branch are visible at once. All domain-specific content lives in the seed; the engine is generic.
+The seed can be run repeatedly. It creates 12 pipelines, one for each situation in the [demo guide](DEMO.md), and runs three of them once: a successful RNA-Seq example, one with four samples in parallel, and one where "Count genes" fails, so a skipped task and a surviving branch are visible at once. All domain-specific content lives in `examples.ts`; the engine is generic.
 
 ## 10. Testing
 

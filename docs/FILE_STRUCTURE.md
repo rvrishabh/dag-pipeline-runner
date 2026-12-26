@@ -15,7 +15,8 @@ backend/
     app.setup.ts                        validation and error filter; shared with API tests
     worker.ts                           starts the worker
     worker.module.ts                    modules the worker uses
-    seed.ts                             creates three example pipelines
+    seed.ts                             creates the example pipelines
+    examples.ts                         the example pipelines
 
     config/
       config.module.ts

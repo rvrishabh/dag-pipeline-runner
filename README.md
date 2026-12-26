@@ -12,7 +12,7 @@ You need Docker with Compose. From this folder:
 docker compose up
 ```
 
-Open <http://localhost:8080>. The first start takes a minute or two to build. It creates three example pipelines and runs each once. API docs are at <http://localhost:8080/api/docs>.
+Open <http://localhost:8080>. The first start takes a minute or two to build. It creates 12 example pipelines, one for each situation, and runs three of them. API docs are at <http://localhost:8080/api/docs>.
 
 - If port 8080 is taken: `WEB_PORT=9000 docker compose up`
 - To remove everything, including saved data: `docker compose down -v`
@@ -31,6 +31,8 @@ Open <http://localhost:8080>. The first start takes a minute or two to build. It
    ```
 
    If that worker had the task, the other one restarts it within about 20 seconds, and the timeline says why. Run `docker compose up -d` to bring the worker back.
+
+The [demo guide](docs/DEMO.md) lists every example and what to look for.
 
 ## How it works
 
@@ -52,6 +54,7 @@ React ──REST──> API ──────────> Postgres <───�
 | [API and database](docs/API_AND_DB_DESIGN.md) | Tables, endpoints, errors |
 | [File structure](docs/FILE_STRUCTURE.md) | Where code goes, and why |
 | [Decisions](docs/DECISIONS.md) | Every decision with its tradeoffs, warnings fixed, and problems found by trying to break the app |
+| [Demo guide](docs/DEMO.md) | Every example pipeline, and how to present the app |
 | [User flow](docs/USER_FLOW.md) | What the user does and which API calls follow |
 
 A good place to start reading code is [engine.repository.ts](backend/src/modules/engine/repositories/engine.repository.ts), which holds every state change of a running execution.

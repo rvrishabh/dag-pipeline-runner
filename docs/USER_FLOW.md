@@ -31,7 +31,7 @@ flowchart LR
 2. The page calls `GET /pipelines` and shows each pipeline with the status of its latest execution.
 3. It opens `GET /stream` and keeps it open. As soon as this connects, the page fetches its data once more, in case something changed in between.
 
-On the first start there are already three example pipelines, each run once.
+On the first start there are already 12 example pipelines, and three of them have run once. The [demo guide](DEMO.md) describes each one.
 
 ## 3. Creating a pipeline
 
