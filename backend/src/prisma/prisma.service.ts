@@ -14,6 +14,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
       adapter: new PrismaPg({
         connectionString: config.get('DATABASE_URL', { infer: true }),
         connectionTimeoutMillis: 5_000,
+        // The adapter drops time zone offsets, so times are only right in UTC.
+        options: '-c timezone=UTC',
       }),
       transactionOptions: { maxWait: 5_000, timeout: 10_000 },
     });

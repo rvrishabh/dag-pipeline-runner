@@ -14,6 +14,8 @@ export async function createTestDatabase() {
     await admin.end();
   };
   await run(`CREATE DATABASE ${name} TEMPLATE test_template`);
+  // Not UTC on purpose: the app must not depend on the server's time zone.
+  await run(`ALTER DATABASE ${name} SET timezone = 'Asia/Kolkata'`);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   return { url: url.toString(), drop: () => run(`DROP DATABASE ${name} WITH (FORCE)`) };

@@ -24,6 +24,17 @@ describe('Engine transitions', () => {
     });
   });
 
+  it('records the correct time, whatever the time zone of the database', async () => {
+    const { id } = await t.queue([task('a')]);
+    await t.engine.finish(await t.claim(), succeeded);
+    const { createdAt, startedAt, finishedAt, tasks } = await t.executions.findOne(id);
+    const events = await t.executions.findEvents(id);
+    const times = [createdAt, startedAt, finishedAt, tasks[0]!.startedAt, tasks[0]!.finishedAt];
+    for (const time of [...times, ...events.map((event) => event.createdAt)]) {
+      expect(Math.abs(time!.getTime() - Date.now())).toBeLessThan(10_000);
+    }
+  });
+
   it('gives each task to exactly one of many simultaneous claims', async () => {
     await t.queue(Array.from({ length: 30 }, (_, i) => task(`t${i}`)));
     const claims = await Promise.all(
