@@ -1,7 +1,5 @@
 # Pipeline Runner: API and database design
 
-Status: approved
-
 Related: [PRD](PRD.md) · [System design](SYSTEM_DESIGN.md)
 
 # Part 1: Database

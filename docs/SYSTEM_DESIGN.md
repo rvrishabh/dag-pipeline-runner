@@ -1,7 +1,5 @@
 # Pipeline Runner: system design
 
-Status: approved
-
 Related: [PRD](PRD.md) · [API and database design](API_AND_DB_DESIGN.md) · [Decisions](DECISIONS.md) · [User flow](USER_FLOW.md)
 
 ## 1. Goal

@@ -1,7 +1,5 @@
 # Pipeline Runner: product requirements (PRD)
 
-Status: approved
-
 Related: [System design](SYSTEM_DESIGN.md) · [API and database design](API_AND_DB_DESIGN.md)
 
 ## 1. Problem
